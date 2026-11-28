@@ -316,7 +316,7 @@ The first row may be a `Character,...` header. Two layouts are accepted:
 Invalid rows are skipped and included in `CW_Errors.csv`; up to 1,000 detailed error rows are retained while all rejection counts remain accurate.
 For multi-file analyses, `CW_Errors.csv` includes the source filename for every retained rejected row.
 
-PCW FistCheck can occasionally emit the same record more than once on consecutive rows. For `mark1,space1,...` exports, CWAnalysis keeps the first row and filters immediately following rows only when the letter and every recorded mark and space timing are identical. The console and first report page show the number filtered. Identical records separated by another row are retained, and compact mark-only CSV files are not deduplicated.
+PCW FistCheck can occasionally emit the same record more than once on consecutive rows. For `mark1,space1,...` exports, CWAnalysis removes the entire consecutive group - including its first row - when the letter and every recorded mark and space timing are identical. The console and first report page show the number removed. Identical records separated by another row are retained, and compact mark-only CSV files are not deduplicated.
 
 Useful options:
 

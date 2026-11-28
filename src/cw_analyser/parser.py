@@ -16,10 +16,29 @@ def parse_csv(path: Path, delimiter: str = ",") -> ParseResult:
     counts: dict[str, int] = {}
     accepted = rejected = duplicates_filtered = 0
     alternating_mark_space = False
-    previous_record: tuple[str, tuple[float, ...], tuple[float | None, ...]] | None = None
+    pending_record: tuple[str, tuple[float, ...], tuple[float | None, ...]] | None = None
+    pending_count = 0
+
+    def flush_pending() -> None:
+        nonlocal accepted, duplicates_filtered, pending_record, pending_count
+        if pending_record is None:
+            return
+        char, timings, parsed_spaces = pending_record
+        if pending_count == 1:
+            for position, timing in enumerate(timings):
+                values[char][position].append(timing)
+            for position, spacing in enumerate(parsed_spaces):
+                if spacing is not None:
+                    spaces[char][position].append(spacing)
+            accepted += 1
+        else:
+            duplicates_filtered += pending_count
+        pending_record = None
+        pending_count = 0
 
     def reject(line: int, reason: str, row: list[str]) -> None:
         nonlocal rejected
+        flush_pending()
         rejected += 1
         counts[reason] = counts.get(reason, 0) + 1
         if len(issues) < MAX_RECORDED_ISSUES:
@@ -28,8 +47,6 @@ def parse_csv(path: Path, delimiter: str = ",") -> ParseResult:
     with path.open("r", encoding="utf-8-sig", newline="") as stream:
         reader = csv.reader(stream, delimiter=delimiter)
         for line, row in enumerate(reader, start=1):
-            prior_record = previous_record
-            previous_record = None
             if not row or not any(cell.strip() for cell in row):
                 reject(line, "empty record", row)
                 continue
@@ -67,18 +84,18 @@ def parse_csv(path: Path, delimiter: str = ",") -> ParseResult:
                         spacing = None
                     parsed_spaces.append(spacing if spacing is not None and _finite_positive(spacing) else None)
                 record = (char, tuple(timings), tuple(parsed_spaces))
-                if record == prior_record:
-                    duplicates_filtered += 1
-                    previous_record = record
-                    continue
-                previous_record = record
+                if record == pending_record:
+                    pending_count += 1
+                else:
+                    flush_pending()
+                    pending_record = record
+                    pending_count = 1
+                continue
             for position, timing in enumerate(timings):
                 values[char][position].append(timing)
-            if alternating_mark_space:
-                for position, spacing in enumerate(parsed_spaces):
-                    if spacing is not None:
-                        spaces[char][position].append(spacing)
             accepted += 1
+
+    flush_pending()
 
     return ParseResult(values, accepted, rejected, issues, counts, spaces, duplicates_filtered)
 

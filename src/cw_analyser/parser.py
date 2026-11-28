@@ -14,8 +14,9 @@ def parse_csv(path: Path, delimiter: str = ",") -> ParseResult:
     spaces = {char: [[] for _ in pattern] for char, pattern in MORSE.items()}
     issues: list[Issue] = []
     counts: dict[str, int] = {}
-    accepted = rejected = 0
+    accepted = rejected = duplicates_filtered = 0
     alternating_mark_space = False
+    previous_record: tuple[str, tuple[float, ...], tuple[float | None, ...]] | None = None
 
     def reject(line: int, reason: str, row: list[str]) -> None:
         nonlocal rejected
@@ -27,6 +28,8 @@ def parse_csv(path: Path, delimiter: str = ",") -> ParseResult:
     with path.open("r", encoding="utf-8-sig", newline="") as stream:
         reader = csv.reader(stream, delimiter=delimiter)
         for line, row in enumerate(reader, start=1):
+            prior_record = previous_record
+            previous_record = None
             if not row or not any(cell.strip() for cell in row):
                 reject(line, "empty record", row)
                 continue
@@ -41,9 +44,7 @@ def parse_csv(path: Path, delimiter: str = ",") -> ParseResult:
             expected = len(MORSE[char])
             cells = [cell.strip() for cell in row[1:]]
             if alternating_mark_space:
-                # Recorder exports use mark1,space1,mark2,space2,... .  Only
-                # mark durations describe the keyed Morse elements; inter-mark
-                # spaces and unused trailing columns are intentionally ignored.
+                # Recorder exports use mark1,space1,mark2,space2,... .
                 spacing_cells = cells[1 : expected * 2 : 2]
                 cells = cells[0 : expected * 2 : 2]
             if len(cells) != expected or any(cell == "" for cell in cells):
@@ -57,19 +58,29 @@ def parse_csv(path: Path, delimiter: str = ",") -> ParseResult:
             if any(not _finite_positive(value) for value in timings):
                 reject(line, "non-positive or non-finite timing", row)
                 continue
-            for position, timing in enumerate(timings):
-                values[char][position].append(timing)
+            parsed_spaces: list[float | None] = []
             if alternating_mark_space:
-                for position, cell in enumerate(spacing_cells):
+                for cell in spacing_cells:
                     try:
                         spacing = float(cell)
                     except ValueError:
-                        continue
-                    if _finite_positive(spacing):
+                        spacing = None
+                    parsed_spaces.append(spacing if spacing is not None and _finite_positive(spacing) else None)
+                record = (char, tuple(timings), tuple(parsed_spaces))
+                if record == prior_record:
+                    duplicates_filtered += 1
+                    previous_record = record
+                    continue
+                previous_record = record
+            for position, timing in enumerate(timings):
+                values[char][position].append(timing)
+            if alternating_mark_space:
+                for position, spacing in enumerate(parsed_spaces):
+                    if spacing is not None:
                         spaces[char][position].append(spacing)
             accepted += 1
 
-    return ParseResult(values, accepted, rejected, issues, counts, spaces)
+    return ParseResult(values, accepted, rejected, issues, counts, spaces, duplicates_filtered)
 
 
 def parse_csvs(paths: list[Path], delimiter: str = ",") -> ParseResult:
@@ -78,7 +89,7 @@ def parse_csvs(paths: list[Path], delimiter: str = ",") -> ParseResult:
     combined_spaces = {char: [[] for _ in pattern] for char, pattern in MORSE.items()}
     combined_issues: list[Issue] = []
     combined_counts: dict[str, int] = {}
-    accepted = rejected = 0
+    accepted = rejected = duplicates_filtered = 0
 
     for path in paths:
         parsed = parse_csv(path, delimiter)
@@ -90,13 +101,15 @@ def parse_csvs(paths: list[Path], delimiter: str = ",") -> ParseResult:
                 combined_spaces[char][position].extend(timings)
         accepted += parsed.accepted
         rejected += parsed.rejected
+        duplicates_filtered += parsed.duplicates_filtered
         remaining = MAX_RECORDED_ISSUES - len(combined_issues)
         if remaining > 0:
             combined_issues.extend(parsed.issues[:remaining])
         for reason, count in parsed.issue_counts.items():
             combined_counts[reason] = combined_counts.get(reason, 0) + count
 
-    return ParseResult(combined_values, accepted, rejected, combined_issues, combined_counts, combined_spaces)
+    return ParseResult(combined_values, accepted, rejected, combined_issues, combined_counts,
+                       combined_spaces, duplicates_filtered)
 
 
 def _finite_positive(value: float) -> bool:

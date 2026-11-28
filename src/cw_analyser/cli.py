@@ -57,7 +57,8 @@ def main(argv: list[str] | None = None) -> int:
     except (OSError, ValueError, json.JSONDecodeError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
-    print(f"Analysed {session.accepted:,} characters; rejected {session.rejected:,} records.")
+    print(f"Analysed {session.accepted:,} characters; rejected {session.rejected:,} records; "
+          f"filtered {session.duplicates_filtered:,} consecutive duplicate rows.")
     print(f"PDF: {pdf}")
     print(f"Summary: {summary}")
     print(f"Errors: {errors}")

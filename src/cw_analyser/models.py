@@ -21,6 +21,7 @@ class ParseResult:
     issues: list[Issue] = field(default_factory=list)
     issue_counts: dict[str, int] = field(default_factory=dict)
     spaces: dict[str, list[list[float]]] = field(default_factory=dict)
+    duplicates_filtered: int = 0
 
 
 @dataclass(slots=True)
@@ -95,6 +96,7 @@ class SessionAnalysis:
     source: str | Path
     accepted: int
     rejected: int
+    duplicates_filtered: int
     issue_counts: dict[str, int]
     characters: list[CharacterAnalysis]
     median_dit: float

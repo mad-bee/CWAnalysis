@@ -117,6 +117,7 @@ def _overview_story(session, overview, styles, config):
     stars = "*" * session.stars + "-" * (5 - session.stars)
     metrics = [
         ["Accepted characters", f"{session.accepted:,}", "Rejected records", f"{session.rejected:,}"],
+        ["Filtered duplicate rows", f"{session.duplicates_filtered:,}", "", ""],
         ["Median dit", _unit(session.median_dit, config.units), "Median dah", _unit(session.median_dah, config.units)],
         ["Dash/dit ratio", _n(session.dash_dit_ratio), "Estimated speed", f"{session.estimated_wpm:.1f} WPM" if session.estimated_wpm else "N/A"],
         ["Dit SD (% of mean)", _percent(session.dit_standard_deviation_percent),

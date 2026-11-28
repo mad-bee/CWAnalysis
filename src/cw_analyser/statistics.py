@@ -51,7 +51,8 @@ def analyse(parse: ParseResult, source: str | Path, outlier_method: str = "iqr",
                     if space.space_type == "intra-character" for value in space.values]
     inter_spaces = [value for character in spacing for space in character.spaces
                     if space.space_type == "inter-character" for value in space.values]
-    return SessionAnalysis(source, parse.accepted, parse.rejected, parse.issue_counts, characters,
+    return SessionAnalysis(source, parse.accepted, parse.rejected, parse.duplicates_filtered,
+                           parse.issue_counts, characters,
                            median_dit, median_dah, ratio, estimated_wpm, score, stars,
                            _standard_deviation_percent(all_dits),
                            _standard_deviation_percent(all_dahs), spacing,

@@ -64,6 +64,52 @@ def test_parser_keeps_valid_marks_when_optional_space_is_missing_or_invalid(tmp_
     assert result.spaces["A"] == [[], []]
 
 
+def test_parser_filters_consecutive_identical_fistcheck_rows(tmp_path: Path):
+    source = tmp_path / "markspace.csv"
+    source.write_text(
+        "Character,mark1,space1,mark2,space2\n"
+        "A,60,58,180,178\n"
+        "A,60,58,180,178\n"
+        "A,60,58,180,178\n"
+        "A,61,58,180,178\n"
+        "A,60,58,180,178\n",
+        encoding="utf-8",
+    )
+
+    result = parse_csv(source)
+
+    assert result.accepted == 3
+    assert result.rejected == 0
+    assert result.duplicates_filtered == 2
+    assert result.values["A"] == [[60.0, 61.0, 60.0], [180.0, 180.0, 180.0]]
+    assert result.spaces["A"] == [[58.0, 58.0, 58.0], [178.0, 178.0, 178.0]]
+
+
+def test_parser_does_not_filter_same_letter_when_any_spacing_differs(tmp_path: Path):
+    source = tmp_path / "markspace.csv"
+    source.write_text(
+        "Character,mark1,space1,mark2,space2\n"
+        "A,60,58,180,178\n"
+        "A,60,59,180,178\n",
+        encoding="utf-8",
+    )
+
+    result = parse_csv(source)
+
+    assert result.accepted == 2
+    assert result.duplicates_filtered == 0
+
+
+def test_parser_does_not_deduplicate_compact_mark_only_rows(tmp_path: Path):
+    source = tmp_path / "compact.csv"
+    source.write_text("Character,Element1,Element2\nA,60,180\nA,60,180\n", encoding="utf-8")
+
+    result = parse_csv(source)
+
+    assert result.accepted == 2
+    assert result.duplicates_filtered == 0
+
+
 def test_parser_combines_multiple_files_and_tracks_issue_sources(tmp_path: Path):
     first = tmp_path / "first.csv"
     second = tmp_path / "second.csv"
